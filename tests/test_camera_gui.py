@@ -83,7 +83,7 @@ def test_camera_worker_saves_a_jpg_with_mpf_and_displays_its_primary_thumbnail(q
     begin(qtbot, window)
     data = mpf_jpeg(drivers[0].clock())
     drivers[0].pending.append(("CANON_MPF.JPG", data))
-    qtbot.waitUntil(lambda: window.photos.count() == 1, timeout=10000)
+    qtbot.waitUntil(lambda: window.photos.count() == 1 and "Saved" in window.photos.item(0).text(), timeout=10000)
     item = window.photos.item(0)
     assert "Saved" in item.text() and not item.icon().isNull()
     asset = window.service.assets(window.active["session_key"])[0]
