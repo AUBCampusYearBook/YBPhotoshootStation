@@ -71,23 +71,24 @@ SDK files into the public source tree.
 
 ## First test
 
-1. Open **Manage → Camera → Open separate camera test event**. It contains five
+1. Click **Camera demo** in the top bar. It contains five
    synthetic students, `testcam1` through `testcam5`. Camera-test numbering is
    separate from the production picture counter; actual camera photos stay local.
-2. Under **Manage → Camera**, choose the x64 `EDSDK.dll`, then **Connect camera**.
+2. Click **Import SDK ZIP**, choose the Windows SDK ZIP, then **Connect camera**.
    Confirm the displayed camera name. Only one camera may be connected, and only
    one Yearbook window may own the connector at a time.
-3. On **Photoshoot**, find `testcam1`, check the identity box, and start the session.
+3. Click **Start test student**. It selects `testcam1` automatically.
    Preparing it may take a second while the camera-clock boundary is established.
 4. Press the camera's physical shutter three times. Wait for three **Saved**
    thumbnails. Check their filenames and increasing general picture numbers.
    Confirm the camera also kept its SD-card copies.
-5. Click **Finish and next student**. The connector pauses camera controls and
-   drains SDK transfer jobs. Find `testcam2`, start it, and take several pictures.
+5. Click **Finish test student**. The connector pauses camera controls and
+   drains SDK transfer jobs. Click **Start test student** again and take more pictures.
    Confirm that each session contains the correct photographs.
-6. Disconnect the camera in **Manage → Camera**, then save and verify an event
-   backup. Inspect saved files and their session associations before using real
-   student data.
+6. Use **Open demo photos** and the displayed save destination to inspect the
+   student folders. Click **Leave demo** to finish and disconnect safely. Close
+   and reopen the app; it should open the real event. Open Camera demo again to
+   check that the test photos are retained. Backups are under Manage.
 
 ## Required hardware checks
 

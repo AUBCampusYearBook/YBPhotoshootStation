@@ -1,5 +1,21 @@
 Windows preview of AUB Yearbook Station with an experimental Canon USB connector.
 
+New in 0.9.1:
+
+- One Camera demo throughout the app. Removed the separate sample-photo and
+  camera-test entry points; older practice folders and photographs are retained.
+- Leave demo safely finishes the current test student's transfers and disconnects
+  before returning to the event. It remains available while a camera is connected.
+- Restarting opens the event instead of trapping the operator in a saved demo.
+  Legacy demo startup preferences are repaired without deleting demo photographs.
+- Photoshoot shows the exact save destination, clearly marked Demo photos or
+  Photos. Each student retains their AUBID_username folder and separate visits.
+- Switching event folders is blocked while a student is active, preventing a
+  second window and an unintended startup-folder change after cancelling Close.
+- Regression coverage includes demo reopening, pending transfers at exit,
+  failed finishing, correct student folders after returning to the real event,
+  retakes, restart, numbering, and backup/restore.
+
 New in 0.9.0:
 
 - Fixes the Connect camera freeze caused by rebuilding visible student-table

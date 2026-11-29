@@ -5,15 +5,15 @@ student by AUB ID or username, confirm their details, and manage a local session
 containing their photographs.
 
 **Preview release: the Canon USB connector is experimental and awaits hardware
-validation.** Manual photo import and a separate synthetic demo work without a
-camera SDK. Canon mode requires an operator-supplied Windows x64 EDSDK, accepts
-JPEG captures, and uses capture-time session boundaries rather than a folder
+validation on the photography company's hardware.** Manual photo import works
+without a camera SDK. The camera demo and Canon mode require an operator-supplied
+Windows x64 EDSDK, accept JPEG captures, and use capture-time session boundaries rather than a folder
 watcher. RAW import and other camera brands are later work.
 
 ## Install and launch
 
 1. Open [GitHub Releases](https://github.com/Jiany-S/aub-yearbook-station/releases).
-2. Download **AUBYearbookStation-0.9.0-Windows-x64-Setup.exe**.
+2. Download **AUBYearbookStation-0.9.1-Windows-x64-Setup.exe**.
 3. Run the setup and launch **AUB Yearbook Station** from the Start menu.
 
 Python and Microsoft Excel are not required. Installation is per Windows user
@@ -59,10 +59,9 @@ station code and operator. Then choose **Import students**.
   database associations and the export manifest are authoritative.
 
 The **How to use** tab contains a numbered guide covering setup, each student,
-backups, and common problems. For practice, choose **Try demo** there or on the
-first-launch screen. It contains five synthetic students (`demo1` through
-`demo5`). Start one and select **Add sample photos**. The event workspace stays
-separate and unchanged.
+backups, and common problems. Every **Camera demo** entry point opens the same
+practice mode, with sample students and separate photo storage. **Leave demo**
+returns to your event, and restarting the app opens your event automatically.
 
 ## Test a Canon camera
 
@@ -75,8 +74,9 @@ Connect one camera by USB, close EOS Utility, choose JPEG-only image quality,
 and click **Connect camera → Start test student**. Sample details fill in
 automatically. Take photographs, wait for Saved, then **Finish test student**.
 Starting again selects the next sample student. **Open demo photos** shows all
-test files. Finish and disconnect before **Leave camera demo** to return to your
-previous event. A test demo cannot import a real roster or create real students.
+test files. **Leave demo** safely finishes pending transfers, disconnects, and
+returns to your previous event. A test demo cannot import a real roster or create
+real students. Saved demo photos remain available by opening Camera demo again.
 
 On an EOS R3, set **Choose USB connection app → Photo Import/Remote Control**
 and disable HDR PQ for this JPEG test. Check capture, student switching, USB
@@ -84,9 +84,9 @@ reconnection, and SD-card copies with the actual camera before the shoot.
 See Canon's [R3 USB setup](https://cam.start.canon/en/C010/manual/html/UG-07_Set-up_0290.html)
 and [SDK model list](https://asia.canon/en/campaign/developerresources/sdk).
 
-Use **Manage → Camera → Open separate camera test event** for an isolated event
-with usernames `testcam1` through `testcam5` and its own picture counter.
-Choose `EDSDK.dll` from Canon's official **Windows x64 EDSDK** package, keep its
+The same demo is available under **Manage → Camera** and **How to use**, with
+usernames `testcam1` through `testcam5` and its own picture counter. You may also
+choose `EDSDK.dll` from Canon's official **Windows x64 EDSDK** package; keep its
 companion DLLs beside it, then connect one camera by USB and click **Connect
 camera**. SDK files are obtained separately through the
 [Canon Developer Programme](https://developers.canon-europe.com/).
@@ -100,6 +100,10 @@ for Canon's transfer jobs when finishing.
 The event workspace represents the whole shoot day; each student has one
 `AUBID_username` folder, with separate visits inside it. Keep using that workspace
 after a restart. **Open student folder** opens the current student's photos.
+The Photoshoot screen displays the exact save destination: **Demo photos** in
+demo, **Photos** in your event. To choose a different event location, finish and
+disconnect, then use **Manage → Backups and event → Switch event folder**.
+Switching events opens their own files; it does not move the previous event.
 
 If USB disconnects or the camera powers off, the selected student and visit stay
 open. Reconnect the cable, turn on the camera, and click **Reconnect camera** on

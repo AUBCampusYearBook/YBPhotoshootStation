@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
     QFileDialog, QFormLayout, QFrame, QGroupBox, QHBoxLayout,
     QInputDialog, QLabel, QLineEdit, QListView, QListWidget, QListWidgetItem, QProgressBar,
     QLayout, QMainWindow, QMessageBox, QPushButton, QScrollArea, QStackedWidget, QTabWidget,
-    QTextBrowser, QTextEdit, QVBoxLayout, QWidget,
+    QSizePolicy, QTextBrowser, QTextEdit, QVBoxLayout, QWidget,
 )
 
 from . import __version__
@@ -36,6 +36,7 @@ from .help_content import HOW_TO_HTML
 from .ui_theme import STYLE, apply_theme
 from .branding import app_icon, wordmark
 from .record_table import RecordTable
+from .workspace_preferences import event_workspace, remember_event_workspace, startup_workspace
 
 
 def app_data() -> Path:
@@ -187,13 +188,13 @@ class MainWindow(QMainWindow):
         self.busy = False
         self.task = None
         self.next_window = None
-        self.return_workspace = None
         self.camera_connected = False
         self.camera_name = "Canon"
         self.camera_message = "Camera disconnected. Manual photo import is available."
         self.camera_thread = None
         self.camera_worker = None
         self.close_after_camera = False
+        self.leave_demo_pending = False
         self.camera_refresh_timer = QTimer(self)
         self.camera_refresh_timer.setSingleShot(True)
         self.camera_refresh_timer.setInterval(150)
@@ -434,7 +435,7 @@ class MainWindow(QMainWindow):
         layout.addLayout(sdk_actions)
         self.camera_status = label("", "nextStep")
         layout.addWidget(self.camera_status)
-        self.camera_test_button = button("Open separate camera test event", self.open_camera_test)
+        self.camera_test_button = button("Camera demo", self.open_camera_demo)
         layout.addWidget(self.camera_test_button, 0, Qt.AlignmentFlag.AlignLeft)
         layout.addWidget(label("Test usernames: testcam1–testcam5. The camera shutter is paused between sessions. Start a student on Photoshoot, take pictures, then Finish before switching students. Photos are also kept on the SD card.", "muted"))
         self.transfer_note = label("", "muted")
@@ -518,7 +519,8 @@ class MainWindow(QMainWindow):
         self.history_empty.setVisible(not sessions)
         self.history_selected()
         self.workspace_info.setText(f"{config['event_name'] or 'Event not set up'} · {config['station_code']}\nSessions: {len(sessions)} · Need review: {sum(s['state']=='needs-review' for s in sessions)}")
-        self.storage_path.setText(f"Saved on this laptop: {self.root}")
+        self.storage_path.setText(f"Event folder: {self.root}\nPhotos: {self.root / 'originals'}")
+        self._show_photo_storage()
         transfers = self.service.camera_transfers()
         self.camera_status.setText(self.camera_message)
         self.transfer_note.setText(f"Transfers needing review: {len(transfers)}" if transfers else "No camera transfers need review.")
@@ -652,8 +654,9 @@ class MainWindow(QMainWindow):
             self.banner.style().unpolish(self.banner)
             self.banner.style().polish(self.banner)
         self.capture_heading.setText("STUDENT")
-        self.camera_demo_button.setText("Leave camera demo" if in_camera_demo else "Camera demo")
-        self.camera_demo_button.setEnabled(ready and idle and not self.camera_connected)
+        in_demo = in_camera_demo or config["is_demo"]
+        self.camera_demo_button.setText("Leave demo" if in_demo else "Camera demo")
+        self.camera_demo_button.setEnabled(ready and (in_demo or (idle and not self.camera_connected)))
         self.demo_sdk_button.setEnabled(ready and idle and not self.camera_connected)
         self.demo_connect_button.setEnabled(ready and (self.camera_connected or bool(self.sdk_path.text())))
         self.demo_connect_button.setText("Disconnect camera" if self.camera_connected else "Reconnect camera" if camera_paused else "Connect camera")
@@ -679,12 +682,13 @@ class MainWindow(QMainWindow):
                 "1. Import the SDK ZIP. 2. Connect the R3 by USB: Photo Import/Remote Control, JPEG, HDR PQ off. 3. Connect camera."
             )
         for widget in (self.welcome_demo, self.help_demo):
-            widget.setText("Demo is open" if config["is_demo"] else "Try demo")
-            widget.setEnabled(ready and idle and not config["is_demo"] and not self.camera_connected)
+            widget.setText("Leave demo" if in_demo else "Camera demo")
+            widget.setEnabled(self.camera_demo_button.isEnabled())
+        self.camera_test_button.setText(self.camera_demo_button.text())
+        self.camera_test_button.setEnabled(self.camera_demo_button.isEnabled())
         self.sdk_button.setEnabled(ready and idle and not self.camera_connected)
         self.camera_connect_button.setEnabled(ready and operational and not self.camera_connected and not config["is_demo"] and bool(self.sdk_path.text()))
         self.camera_disconnect_button.setEnabled(ready and self.camera_connected)
-        self.camera_test_button.setEnabled(ready and idle and not self.camera_connected and not config.get("is_camera_test"))
         self.transfer_handled_button.setEnabled(ready and idle and not self.camera_connected and bool(self.selected(self.transfer_table)))
         for widget, primary in ((self.welcome_setup, not bool(config["event_name"])),
                                 (self.welcome_import, bool(config["event_name"]))):
@@ -849,6 +853,11 @@ class MainWindow(QMainWindow):
             path = safe_path(self.root, self.active["photo_directory"]).parent
             path.mkdir(parents=True, exist_ok=True)
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
+
+    def _show_photo_storage(self):
+        path = safe_path(self.root, self.active["photo_directory"]) if self.active else self.root / "originals"
+        prefix = "Demo photos" if self._config.get("is_camera_demo") or self._config["is_demo"] else "Photos"
+        self.capture_storage.setText(f"{prefix}: {path}")
 
     def finish(self):
         if self.active and self.camera_connected:
@@ -1044,18 +1053,29 @@ class MainWindow(QMainWindow):
             self.run_task("Verifying and combining station backups…", lambda: consolidate_backups(paths, folder),
                           lambda result: self.statusBar().showMessage(f"Combined: {result['students']} students, {result['sessions']} sessions, {result['assets']} photo records."))
 
-    def switch_workspace(self, root):
-        if self.camera_connected or self.busy:
-            self.error("Disconnect the camera and wait for saving to finish before switching event folders.")
+    def switch_workspace(self, root, *, prepare=None):
+        if self.camera_connected or self.busy or self.service.active_session():
+            self.error("Finish the current student, disconnect the camera, and wait for saving before switching event folders.")
             return
         if Path(root).resolve() == self.root:
             return
         try:
             self.next_window = MainWindow(root)
+            if prepare:
+                prepare(self.next_window.service)
+                self.next_window.refresh()
         except Exception as exc:
+            if self.next_window:
+                self.next_window.workspace_lock.unlock()
+                self.next_window.deleteLater()
+                self.next_window = None
             self.error(str(exc))
             return
-        QSettings().setValue("workspace", str(Path(root).resolve()))
+        preferences = QSettings()
+        if self.next_window._config.get("is_camera_demo") or self.next_window._config["is_demo"]:
+            remember_event_workspace(preferences, self.root)
+        else:
+            remember_event_workspace(preferences, self.next_window.root)
         self.management_dialog.reject()
         self.next_window.show()
         self.close()
@@ -1066,72 +1086,41 @@ class MainWindow(QMainWindow):
             self.switch_workspace(root)
 
     def open_demo(self):
-        root = app_data() / "demo"
-        if root.resolve() == self.root:
-            return
-        # Acquire a window lock before changing any existing demo data.
-        try:
-            self.next_window = MainWindow(root)
-            self.next_window.service.seed_demo()
-            self.next_window.refresh()
-        except Exception as exc:
-            if self.next_window:
-                self.next_window.workspace_lock.unlock()
-                self.next_window.deleteLater()
-                self.next_window = None
-            self.error(str(exc))
-            return
-        self.management_dialog.reject()
-        self.next_window.show()
-        self.close()
+        self.open_camera_demo()
 
     def open_camera_test(self):
-        if self.camera_connected or self.active or self.busy:
-            return
-        root = app_data() / "camera-test"
-        try:
-            self.next_window = MainWindow(root)
-            self.next_window.service.seed_camera_test()
-            self.next_window.refresh()
-        except Exception as exc:
-            if self.next_window:
-                self.next_window.workspace_lock.unlock()
-                self.next_window.deleteLater()
-                self.next_window = None
-            self.error(str(exc))
-            return
-        self.management_dialog.reject()
-        self.next_window.show()
-        self.close()
+        self.open_camera_demo()
 
     def open_camera_demo(self):
-        if self.camera_connected or self.active or self.busy:
+        if self.busy:
             return
-        if self._config.get("is_camera_demo"):
-            target = self.return_workspace or QSettings().value("camera_demo_return_workspace", str(app_data() / "workspace"))
-            if Path(target).resolve() == self.root:
-                target = app_data() / "workspace"
-            self.switch_workspace(target)
+        if self._config.get("is_camera_demo") or self._config["is_demo"]:
+            self.leave_demo_pending = True
+            self._continue_demo_exit()
             return
-        try:
-            self.next_window = MainWindow(app_data() / "camera-demo")
-            self.next_window.service.seed_camera_demo()
-            self.next_window.refresh()
-        except Exception as exc:
-            if self.next_window:
-                self.next_window.workspace_lock.unlock()
-                self.next_window.deleteLater()
-                self.next_window = None
-            self.error(str(exc))
+        self.switch_workspace(app_data() / "camera-demo", prepare=lambda service: service.seed_camera_demo())
+
+    def _continue_demo_exit(self):
+        if not self.leave_demo_pending or self.busy:
             return
-        QSettings().setValue("camera_demo_return_workspace", str(self.root))
-        self.next_window.return_workspace = self.root
-        QSettings().setValue("workspace", str(self.next_window.root))
-        self.management_dialog.reject()
-        screen = self.screen().availableGeometry()
-        self.next_window.resize(min(1040, screen.width() - 40), min(760, screen.height() - 70))
-        self.next_window.show()
-        self.close()
+        active = self.service.active_session()
+        if active:
+            if self.camera_connected:
+                self.camera_action("finish")
+                return
+            try:
+                self.service.finish_session(active["session_key"])
+                self.refresh()
+            except Exception as exc:
+                self.leave_demo_pending = False
+                self.error(str(exc))
+                return
+        if self.camera_connected:
+            self.camera_action("disconnect")
+            return
+        target = event_workspace(QSettings(), app_data() / "workspace", exclude=self.root)
+        self.leave_demo_pending = False
+        self.switch_workspace(target)
 
     def demo_capture(self):
         if not self._config.get("is_camera_demo") or self.busy:
@@ -1153,6 +1142,7 @@ class MainWindow(QMainWindow):
 
     def open_demo_photos(self):
         path = self.root / "originals"
+        path.mkdir(parents=True, exist_ok=True)
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 
     def choose_canon_sdk(self):
@@ -1228,6 +1218,9 @@ class MainWindow(QMainWindow):
             self.search.clear()
         self.refresh()
         self.statusBar().showMessage(self.camera_message)
+        if self.leave_demo_pending:
+            self._continue_demo_exit()
+            return
         if command == "finish":
             self.search.setFocus()
         if self.close_after_camera:
@@ -1237,6 +1230,7 @@ class MainWindow(QMainWindow):
     def camera_failed(self, message):
         self.busy = False
         self.close_after_camera = False
+        self.leave_demo_pending = False
         self.confirm.setChecked(False)
         self.refresh()
         self.error(message)
@@ -1374,6 +1368,12 @@ class MainWindow(QMainWindow):
         self.photos.itemDoubleClicked.connect(self.open_photo)
         self.photo_stack.addWidget(self.photos)
         right.addWidget(self.photo_stack, 1)
+        self.capture_storage = label("", "muted")
+        self.capture_storage.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        storage_policy = self.capture_storage.sizePolicy()
+        storage_policy.setHorizontalPolicy(QSizePolicy.Policy.Ignored)
+        self.capture_storage.setSizePolicy(storage_policy)
+        right.insertWidget(3, self.capture_storage)
         self.photo_hint = label("", "muted")
         footer = QHBoxLayout()
         footer.addWidget(self.photo_hint, 1)
@@ -1522,13 +1522,13 @@ def main(argv=None):
     app_data().mkdir(parents=True, exist_ok=True)
     logging.basicConfig(filename=app_data() / "application.log", level=logging.WARNING, encoding="utf-8")
     settings = QSettings()
-    root = args.workspace or Path(settings.value("workspace", str(app_data() / "workspace")))
+    root = args.workspace or startup_workspace(settings, app_data() / "workspace")
     try:
         window = MainWindow(root)
     except Exception as exc:
         QMessageBox.critical(None, "Cannot open workspace", str(exc))
         return 1
-    settings.setValue("workspace", str(root))
+    remember_event_workspace(settings, root)
     window.show()
     return app.exec()
 

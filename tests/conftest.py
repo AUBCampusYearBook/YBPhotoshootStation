@@ -21,6 +21,14 @@ def synthetic_roster():
     ])
 
 
+@pytest.fixture(autouse=True)
+def isolated_gui_preferences(request, monkeypatch, tmp_path):
+    if "qtbot" in request.fixturenames:
+        from PySide6.QtCore import QSettings
+        path = str(tmp_path / "gui-preferences.ini")
+        monkeypatch.setattr("yearbook.gui.QSettings", lambda: QSettings(path, QSettings.Format.IniFormat))
+
+
 @pytest.fixture
 def station(tmp_path, synthetic_roster):
     from yearbook.service import StationService

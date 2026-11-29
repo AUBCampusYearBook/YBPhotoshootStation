@@ -12,8 +12,8 @@ p, li { line-height: 145%; } li { margin-bottom: 13px; } a { color: #650d1b; }
 within that event. Prepare the laptop once, then repeat steps 3–6 for each student.</p>
 <p><b>Manual import is available immediately.</b> An experimental Canon USB
 connector is available under <b>Manage → Camera</b>. It requires Canon's official
-Windows x64 EDSDK and testing with your actual camera. Use <b>Try demo</b> to
-practice without a camera.</p>
+Windows x64 EDSDK and testing with your actual camera. Use <b>Camera demo</b>
+to test the connection with sample students before importing your list.</p>
 <p>After camera setup, use <b>Connect camera</b> in the top bar. If USB is
 interrupted, <b>Reconnect camera</b> continues the selected student's visit.</p>
 <ol>
@@ -60,13 +60,12 @@ Control</b> for USB connections, select JPEG-only, and turn HDR PQ off.
 Close EOS Utility, connect one camera, then click <b>Connect camera</b> and
 <b>Start test student</b>. Take photos, wait for Saved, and click <b>Finish test
 student</b>. Start again to test another sample student. <b>Open demo photos</b>
-opens the saved files. Finish and disconnect before <b>Leave camera demo</b>.</p>
-<p><b>Testing a Canon camera?</b> Open <b>Manage → Camera → Open separate camera
-test event</b>. This provides <b>testcam1</b> through <b>testcam5</b> and its own
-picture counter. In this event, choose <b>EDSDK.dll</b> from the official Windows
-64-bit SDK's DLL folder, then click <b>Connect camera</b>. Keep its companion DLLs
-together. Close EOS Utility and other camera apps. Use an SD card and JPEG-only
-image quality. Start a test student on Photoshoot before taking pictures.</p>
+opens the saved files. <b>Leave demo</b> finishes the current test student's
+transfers, disconnects the camera, and returns to your event. Demo photos remain
+in the separate demo folder. Reopening the app opens your event, not the demo.</p>
+<p>The same <b>Camera demo</b> is available on How to use and Manage → Camera.
+It provides <b>testcam1</b> through <b>testcam5</b> with a separate picture counter.
+Use an SD card and JPEG-only image quality. Demo photos never enter the real event.</p>
 <p><b>Camera transfers need review?</b> Missing capture times, unsupported files,
 and photos arriving from a finished session stay in the transfer review folder.
 They are never automatically moved to the next student. Under <b>Manage → Camera</b>,
@@ -113,14 +112,14 @@ numbers. Opening an older event organizes saved photos automatically and keeps
 their filenames and picture numbers. Use the app to manage photos so their links
 stay correct. <b>Open student folder</b> opens the selected student's folder.
 Use the same event workspace throughout the day, including after a restart.</p>
+<p>The Photoshoot screen shows the exact photo destination. In demo it says
+<b>Demo photos</b>; in the event it says <b>Photos</b>. To choose a different event
+folder, finish the student and disconnect, then use <b>Manage → Backups and event
+→ Switch event folder</b>. This opens that event; it does not move the previous
+event's photos. Each event keeps its own files.</p>
 <p>New filenames end in a general picture number such as <b>_P000123.jpg</b>.
 It continues across students, sessions, event folders, and restarts in the same
 Windows profile. The thumbnail shows this number too. A failed save can leave
 a gap; the number is never reused.</p>
-<p><b>Try demo</b> opens a separate practice event with usernames <b>demo1</b>
-through <b>demo5</b>. Sample pictures use their own counter. To return, open
-<b>Manage → Backups and event → Switch event folder</b> and select your real event
-folder. The default real folder is named <b>workspace</b> inside the app's local
-data folder.</p>
 </body></html>
 """
