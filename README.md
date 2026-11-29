@@ -13,7 +13,7 @@ watcher. RAW import and other camera brands are later work.
 ## Install and launch
 
 1. Open [GitHub Releases](https://github.com/Jiany-S/aub-yearbook-station/releases).
-2. Download **AUBYearbookStation-0.9.1-Windows-x64-Setup.exe**.
+2. Download **AUBYearbookStation-0.9.2-Windows-x64-Setup.exe**.
 3. Run the setup and launch **AUB Yearbook Station** from the Start menu.
 
 Python and Microsoft Excel are not required. Installation is per Windows user
@@ -73,6 +73,8 @@ runtime locally. The SDK is supplied separately and is not included in the app.
 Connect one camera by USB, close EOS Utility, choose JPEG-only image quality,
 and click **Connect camera → Start test student**. Sample details fill in
 automatically. Take photographs, wait for Saved, then **Finish test student**.
+Canon JPGs containing MPF auxiliary image data are supported without converting
+the original. Both `.jpg` and `.jpeg` extensions are accepted.
 Starting again selects the next sample student. **Open demo photos** shows all
 test files. **Leave demo** safely finishes pending transfers, disconnects, and
 returns to your previous event. A test demo cannot import a real roster or create

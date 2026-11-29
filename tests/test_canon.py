@@ -10,7 +10,7 @@ import pytest
 
 from yearbook.camera import CameraError, CaptureEnvelope
 from yearbook.camera_inbox import CameraInbox
-from yearbook.canon import CameraClockError, CanonConnector
+from yearbook.canon import CameraClockError, CanonConnector, jpeg_capture_time
 from yearbook.canon_sdk import CanonCallError
 from yearbook.service import StationError, StationService
 
@@ -22,6 +22,43 @@ def jpeg(instant=None):
         exif[34665] = {36867: instant.strftime("%Y:%m:%d %H:%M:%S")}
     Image.new("RGB", (32, 48), "#763144").save(output, "JPEG", exif=exif)
     return output.getvalue()
+
+
+def mpf_jpeg(instant=None):
+    """Synthetic primary/auxiliary JPEGs; no private camera originals in tests."""
+    output = BytesIO()
+    exif = Image.Exif()
+    if instant:
+        exif[34665] = {36867: instant.strftime("%Y:%m:%d %H:%M:%S")}
+    primary = Image.new("RGB", (32, 48), "#763144")
+    auxiliary = Image.new("RGB", (8, 12), "#808080")
+    primary.save(output, "MPO", save_all=True, append_images=[auxiliary], exif=exif)
+    return output.getvalue()
+
+
+@pytest.mark.parametrize("suffix", [".jpg", ".JPG", ".jpeg", ".JPEG"])
+def test_jpeg_capture_time_accepts_mpf_primary_exif_without_changing_bytes(tmp_path, suffix):
+    instant = datetime(2026, 11, 29, 18, 29, 23)
+    data = mpf_jpeg(instant)
+    path = tmp_path / ("synthetic-r3" + suffix)
+    path.write_bytes(data)
+    with Image.open(path) as image:
+        assert image.format == "MPO" and image.n_frames == 2
+    assert jpeg_capture_time(path) == instant
+    assert path.read_bytes() == data
+
+
+def test_jpeg_capture_time_distinguishes_decode_format_and_metadata_errors(tmp_path):
+    path = tmp_path / "test.jpg"
+    path.write_bytes(b"not an image")
+    with pytest.raises(CameraError, match="cannot be opened"):
+        jpeg_capture_time(path)
+    Image.new("RGB", (8, 8)).save(path, "PNG")
+    with pytest.raises(CameraError, match="not a JPEG image"):
+        jpeg_capture_time(path)
+    path.write_bytes(mpf_jpeg())
+    with pytest.raises(CameraError, match="no readable original capture time"):
+        jpeg_capture_time(path)
 
 
 class FakeTime:
@@ -122,10 +159,11 @@ def test_physical_shutter_burst_saves_originals_and_general_numbers(camera):
     assert connector.service.export_backup(connector.service.root.parent / "canon.zip").is_file()
 
 
-def test_delayed_photo_never_moves_to_the_next_student(camera):
+@pytest.mark.parametrize("make_image", [jpeg, mpf_jpeg], ids=["jpeg", "mpf-jpeg"])
+def test_delayed_photo_never_moves_to_the_next_student(camera, make_image):
     connector, driver, clock = camera
     first = begin(connector)
-    delayed = jpeg(driver.clock())
+    delayed = make_image(driver.clock())
     finish(connector, first)
     second = begin(connector, "test2")
     driver.pending.append(("IMG_OLD.JPG", delayed))
@@ -280,7 +318,7 @@ def test_restart_repairs_receipt_after_asset_commit(camera, monkeypatch):
     assert reopened.sessions()[0]["state"] == "needs-review"
 
 
-@pytest.mark.parametrize("name,data", [("MISSING.JPG", jpeg()), ("RAW.CR2", b"synthetic raw")])
+@pytest.mark.parametrize("name,data", [("MISSING.JPG", jpeg()), ("MISSING_MPF.JPG", mpf_jpeg()), ("RAW.CR2", b"synthetic raw")])
 def test_unknown_capture_time_and_raw_are_retained_for_review(camera, name, data):
     connector, driver, clock = camera
     key = begin(connector)

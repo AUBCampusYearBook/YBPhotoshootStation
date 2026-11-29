@@ -8,7 +8,7 @@ from yearbook.camera_worker import CameraWorker
 from yearbook.canon import CanonConnector
 from yearbook.gui import MainWindow
 from yearbook.camera import CameraError, CaptureEnvelope
-from test_canon import FakeCanon, FakeTime, jpeg
+from test_canon import FakeCanon, FakeTime, jpeg, mpf_jpeg
 
 
 def camera_window(qtbot, tmp_path, synthetic_roster, monkeypatch, name="camera-ui"):
@@ -72,6 +72,25 @@ def test_camera_worker_transfers_and_finishes_without_blocking_the_ui(qtbot, tmp
     assert window.workspace_button.isEnabled() and window.backup_button.isEnabled()
     window.close()
     assert not window.camera_thread.isRunning()
+
+
+def test_camera_worker_saves_a_jpg_with_mpf_and_displays_its_primary_thumbnail(qtbot, tmp_path, synthetic_roster, monkeypatch):
+    from io import BytesIO
+    from PIL import Image
+
+    window, drivers = camera_window(qtbot, tmp_path, synthetic_roster, monkeypatch)
+    connect(qtbot, window)
+    begin(qtbot, window)
+    data = mpf_jpeg(drivers[0].clock())
+    drivers[0].pending.append(("CANON_MPF.JPG", data))
+    qtbot.waitUntil(lambda: window.photos.count() == 1, timeout=10000)
+    item = window.photos.item(0)
+    assert "Saved" in item.text() and not item.icon().isNull()
+    asset = window.service.assets(window.active["session_key"])[0]
+    assert (window.root / asset["relative_path"]).read_bytes() == data
+    with Image.open(BytesIO(data)) as image:
+        assert image.format == "MPO" and image.n_frames == 2
+    assert window.service.camera_transfers() == []
 
 
 def test_closing_with_camera_disconnects_and_marks_unfinished_session(qtbot, tmp_path, synthetic_roster, monkeypatch):

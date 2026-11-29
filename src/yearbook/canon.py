@@ -31,16 +31,23 @@ def jpeg_capture_time(path):
     if path.suffix.casefold() not in (".jpg", ".jpeg"):
         raise CameraError("This test connector accepts JPEG only. Set the camera to JPEG; recover this file from the review folder or SD card.")
     try:
-        with Image.open(path) as image:
-            if image.format != "JPEG":
-                raise ValueError
+        image = Image.open(path)
+    except (ValueError, OSError) as exc:
+        raise CameraError("The transferred JPEG cannot be opened. Its original was kept in the transfer review folder.") from exc
+    with image:
+        # A Canon JPG may contain MPF auxiliary images. Pillow identifies this
+        # JPEG-based container as MPO; its primary image still has normal EXIF.
+        # Read metadata without converting or discarding any original bytes.
+        if image.format not in ("JPEG", "MPO"):
+            raise CameraError("The transferred file is not a JPEG image. Set the camera to JPEG; its original was kept for review.")
+        try:
             exif = image.getexif()
             value = exif.get_ifd(ExifTags.IFD.Exif).get(36867) or exif.get(36867)
             if isinstance(value, bytes):
                 value = value.decode("ascii")
             return datetime.strptime(value.strip("\0 "), "%Y:%m:%d %H:%M:%S")
-    except (ValueError, TypeError, AttributeError, OSError) as exc:
-        raise CameraError("The JPEG has no readable original capture time. Choose its student manually from the transfer review folder.") from exc
+        except (ValueError, TypeError, AttributeError, OSError) as exc:
+            raise CameraError("The JPEG has no readable original capture time. Choose its student manually from the transfer review folder.") from exc
 
 
 class CanonConnector:

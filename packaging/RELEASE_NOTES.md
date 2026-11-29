@@ -1,5 +1,18 @@
 Windows preview of AUB Yearbook Station with an experimental Canon USB connector.
 
+New in 0.9.2:
+
+- Fixes valid Canon R3 JPGs going to transfer review with a misleading missing
+  capture-time error. Pillow identifies JPGs containing MPF auxiliary images as
+  MPO. The connector now accepts this JPEG-based container and reads its primary
+  image's original EXIF timestamp.
+- Retains the complete original file, auxiliary images, metadata, checksum, and
+  existing session-boundary rules. No image conversion or clock guessing.
+- Distinguishes image-opening/non-JPEG errors from missing capture-time errors.
+- Adds generated MPF regression images, primary-thumbnail coverage, and checks
+  that late or undated MPF photos still require review. Private tester originals
+  are never included in the source or installer.
+
 New in 0.9.1:
 
 - One Camera demo throughout the app. Removed the separate sample-photo and
