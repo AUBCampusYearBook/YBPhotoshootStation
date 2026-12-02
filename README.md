@@ -1,5 +1,11 @@
 # AUB Yearbook Station
 
+Development is maintained in
+[AUBCampusYearBook/YBPhotoshootStation](https://github.com/AUBCampusYearBook/YBPhotoshootStation).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for team access, branches, reviews, and releases.
+Preview installers published before the organization import remain in the
+[original release archive](https://github.com/Jiany-S/aub-yearbook-station/releases).
+
 A Windows desktop app for the AUB Campus Yearbook photoshoot team. Identify a
 student by AUB ID or username, confirm their details, and manage a local session
 containing their photographs.

@@ -1,0 +1,31 @@
+name: Bug report
+description: Report a station problem with steps to reproduce it.
+title: "[Bug]: "
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Copy the version from the app's title bar.
+      placeholder: "0.9.2"
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Include Windows version and camera model when relevant. Use sample student details.
+    validations:
+      required: true
+  - type: textarea
+    id: behaviour
+    attributes:
+      label: Expected and actual behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Error message and validation
+      description: Include the exact error and checks already tried. Remove names, student IDs, emails, photographs, and secrets from any attachments.

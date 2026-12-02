@@ -1,0 +1,19 @@
+name: Feature request
+description: Suggest an improvement to the Windows photoshoot station.
+title: "[Feature]: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Operator problem
+      description: Explain the concrete task or problem this would help with.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Proposed behaviour
+      description: Describe the expected outcome and how we can check it works.
+    validations:
+      required: true
