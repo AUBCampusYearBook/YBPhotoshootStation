@@ -160,8 +160,14 @@ def test_corrections_keep_the_captured_identity_folder(station, photo):
     assert station.organize_photo_folders() == 0
 
 
-def test_old_schema_backup_restores_and_upgrades(station, photo, tmp_path):
-    session, before = legacy_photo(station, photo)
+@pytest.mark.parametrize("version", [3, 5])
+def test_old_schema_backup_restores_and_upgrades(station, photo, tmp_path, version):
+    if version == 3:
+        session, before = legacy_photo(station, photo)
+    else:
+        session = start(station)
+        before = station.ingest(CaptureEnvelope(session, photo))
+        station.finish_session(session)
     backup = station.export_backup(tmp_path / "before.zip")
     database = tmp_path / "old.sqlite3"
     with ZipFile(backup) as archive:
@@ -169,32 +175,40 @@ def test_old_schema_backup_restores_and_upgrades(station, photo, tmp_path):
         contents = {name: archive.read(name) for name in archive.namelist()}
     # Close the WAL connection before reading database bytes into the archive.
     with closing(sqlite3.connect(database)) as connection, connection:
-        connection.executescript(
-            "DROP INDEX camera_capture_once; DROP INDEX camera_saved_source;"
-            "ALTER TABLE assets DROP COLUMN camera_fingerprint;"
-            "ALTER TABLE sessions DROP COLUMN capture_mode; ALTER TABLE sessions DROP COLUMN camera_paused;"
-            "ALTER TABLE sessions DROP COLUMN interrupted;"
-            "DROP INDEX session_photo_directory; ALTER TABLE sessions DROP COLUMN photo_directory; PRAGMA user_version=3;"
-        )
+        connection.execute("ALTER TABLE sessions DROP COLUMN faculty_code")
+        if version == 3:
+            connection.executescript(
+                "DROP INDEX camera_capture_once; DROP INDEX camera_saved_source;"
+                "ALTER TABLE assets DROP COLUMN camera_fingerprint;"
+                "ALTER TABLE sessions DROP COLUMN capture_mode; ALTER TABLE sessions DROP COLUMN camera_paused;"
+                "ALTER TABLE sessions DROP COLUMN interrupted;"
+                "DROP INDEX session_photo_directory; ALTER TABLE sessions DROP COLUMN photo_directory;"
+            )
+        connection.execute(f"PRAGMA user_version={version}")
     manifest = json.loads(contents["manifest.json"])
     for entry in manifest["sessions"]:
-        entry.pop("photo_directory")
-        for column in ("capture_mode", "camera_paused", "interrupted"):
-            entry.pop(column)
-    for entry in manifest["assets"]:
-        entry.pop("camera_fingerprint")
+        entry.pop("faculty_code")
+        if version == 3:
+            for column in ("photo_directory", "capture_mode", "camera_paused", "interrupted"):
+                entry.pop(column)
+    if version == 3:
+        for entry in manifest["assets"]:
+            entry.pop("camera_fingerprint")
     contents["manifest.json"] = json.dumps(manifest).encode()
     contents["station.sqlite3"] = database.read_bytes()
-    old_backup = tmp_path / "v3.zip"
+    old_backup = tmp_path / f"v{version}.zip"
     with ZipFile(old_backup, "w") as archive:
         for name, content in contents.items():
             archive.writestr(name, content)
     validate_backup(old_backup)
     restored = StationService(restore_backup(old_backup, tmp_path / "restored"))
     restored.recover_interrupted()
-    assert restored.organize_photo_folders() == 1
+    assert restored.organize_photo_folders() == (1 if version == 3 else 0)
+    assert restored.sessions()[0]["faculty_code"] is None
     after = restored.assets(session)[0]
     assert after["picture_number"] == before["picture_number"]
+    if version == 5:
+        assert after["relative_path"] == before["relative_path"]
     assert checksum(safe_path(restored.root, after["relative_path"])) == before["sha256"]
     restored.export_backup(tmp_path / "upgraded.zip")
 

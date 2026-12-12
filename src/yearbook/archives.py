@@ -78,6 +78,15 @@ def validate_backup(path: str | Path) -> dict:
                         declared_numbers = {a["asset_key"]: (a.get("picture_number"), a.get("numbering_machine_id")) for a in manifest["assets"]}
                         if db_numbers != declared_numbers:
                             raise StationError("The manifest and database describe different picture numbers.")
+                    session_columns = {r[1] for r in connection.execute("PRAGMA table_info(sessions)")}
+                    if "faculty_code" in session_columns:
+                        db_sessions = {r[0]: (r[1], r[2]) for r in connection.execute(
+                            "SELECT session_key,student_key,faculty_code FROM sessions"
+                        )}
+                        sessions = manifest["sessions"]
+                        declared_sessions = {s["session_key"]: (s["student_key"], s["faculty_code"]) for s in sessions}
+                        if db_sessions != declared_sessions or len(declared_sessions) != len(sessions):
+                            raise StationError("The manifest and database describe different session owners or faculties.")
                     settings = {r[0]: json.loads(r[1]) for r in connection.execute("SELECT key,value FROM settings")}
                     if settings != manifest["settings"]:
                         raise StationError("The manifest and database describe different stations.")

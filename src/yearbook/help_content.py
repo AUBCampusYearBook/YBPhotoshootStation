@@ -25,11 +25,12 @@ To edit these details later, use <b>Manage → Backups and event → Event detai
 official Excel file (.xls or .xlsx). Select its worksheet if asked. Check the
 student count and confirm the import. You can also import from <b>Students</b>.
 The app opens empty; it does not include a real student list.</li>
-<li><h3>Find the student</h3>On <b>Photoshoot</b>, enter their AUB ID or username
+<li><h3>Find the student</h3>On <b>Photoshoot</b>, enter their AUB ID, username, or full name
 and click <b>Find</b> (or press Enter). The username is the part before @ in their
 AUB email. Read the name, ID, and program back to the student.</li>
-<li><h3>Confirm and start</h3>Tick <b>These details match the student</b>, then
-click <b>Start session</b>. The student stays locked to this session until you
+<li><h3>Confirm and start</h3>Tick <b>These details match the student</b>. If the
+student has degrees from different faculties, choose the faculty for this photo
+set. Click <b>Start session</b>. The student and faculty stay fixed until you
 finish it. Searching for someone else is disabled while a session is active.</li>
 <li><h3>Add the student's photos</h3>Click <b>Add photos</b> and select the images
 from this laptop. In demo mode, click <b>Add sample photos</b> instead.
@@ -38,8 +39,9 @@ the app downloads them automatically. The shutter is paused between sessions.
 Wait until the images say <b>Saved</b>. Double-click a thumbnail to open a larger
 view. Selected source files are copied; the app keeps the originals.</li>
 <li><h3>Finish and move to the next student</h3>Check the saved photo count, then
-click <b>Finish and next student</b>. Enter the next student's ID and repeat
-steps 3–6. Wait for a saving operation to finish before closing the app.</li>
+click <b>Finish and next student</b>. If the same student needs a photo set for
+another faculty, look them up again, confirm their details, and choose that
+faculty after they change. Wait for saving to finish before closing the app.</li>
 <li><h3>Save a backup</h3>Between sessions, open <b>Manage → Backups and event</b>
 and click <b>Save backup</b>. Choose a new ZIP filename, preferably on a separate
 drive. Wait for confirmation. The ZIP includes the student information and saved
