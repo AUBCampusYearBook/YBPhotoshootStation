@@ -23,7 +23,7 @@ from PIL import Image, UnidentifiedImageError
 from .camera import CameraError, CaptureEnvelope
 from .camera_inbox import CameraInbox
 from .numbering import MachineCounter, default_counter_path
-from .roster import Roster, RosterValidationError, load_roster, parse_rows
+from .roster import Roster, RosterValidationError, faculty_codes, load_roster, parse_rows
 from .store import RosterStore, atomic, utc_now
 
 
@@ -206,7 +206,10 @@ class StationService:
             return ({**dict(row), "person": {**json.loads(row["payload_json"]), "is_provisional": row["provisional"] == 1}}
                     if row else None)
 
-    def start_session(self, person_key: str, *, identity_confirmed: bool, capture_mode: str = "manual") -> str:
+    def start_session(
+        self, person_key: str, *, identity_confirmed: bool, capture_mode: str = "manual",
+        faculty_code: str | None = None,
+    ) -> str:
         if not identity_confirmed:
             raise StationError("Confirm the student's identity before starting.")
         if not self.settings()["event_name"]:
@@ -219,14 +222,23 @@ class StationService:
             member = store.connection.execute("SELECT eligible FROM roster_membership WHERE student_key=?", (person_key,)).fetchone()
             if not person or not member or not member[0]:
                 raise StationError("This student is not in the current roster. Review their eligibility first.")
+            codes = faculty_codes(person)
+            if faculty_code is not None and faculty_code not in codes:
+                raise StationError("Choose a faculty from this student's degree rows.")
+            if len(codes) > 1 and faculty_code is None:
+                raise StationError("Choose which faculty you are photographing for before starting.")
+            if len(codes) == 1 and all(e.get("faculty", "").strip() for e in person["enrollments"]):
+                faculty_code = codes[0]
             key = str(uuid4())
             store.connection.execute(
-                "INSERT INTO sessions(session_key,student_key,identity_json,state,started_at,capture_mode,camera_paused) VALUES (?,?,?,'active',?,?,?)",
-                (key, person_key, json.dumps(person, ensure_ascii=False), utc_now(), capture_mode, int(capture_mode == "canon")),
+                "INSERT INTO sessions(session_key,student_key,identity_json,state,started_at,capture_mode,camera_paused,faculty_code) "
+                "VALUES (?,?,?,'active',?,?,?,?)",
+                (key, person_key, json.dumps(person, ensure_ascii=False), utc_now(), capture_mode,
+                 int(capture_mode == "canon"), faculty_code),
             )
             session = store.connection.execute("SELECT * FROM sessions WHERE session_key=?", (key,)).fetchone()
             self._photo_directory(store, session)
-            store.audit("session-started", key, {"person_key": person_key})
+            store.audit("session-started", key, {"person_key": person_key, "faculty_code": faculty_code})
             return key
 
     def resume_session(self, session_key: str, *, identity_confirmed: bool) -> str:
@@ -278,17 +290,24 @@ class StationService:
         original_key = person.get("student_key") or session["student_key"]
         identity = component(person.get("student_id", ""), "provisional-" + original_key[:12])
         username = component(person.get("username", ""), "unknown")
-        student_folder = identity + "_" + username
+        student_folder = "originals/" + identity + "_" + username
         day = datetime.fromisoformat(session["started_at"]).astimezone(ZoneInfo(self.settings()["timezone"])).date()
-        occupied = {row[0].casefold() for row in store.connection.execute(
-            "SELECT photo_directory FROM sessions WHERE photo_directory IS NOT NULL"
-        )}
+        suffix = ""
+        if session["faculty_code"] and len(faculty_codes(person)) > 1:
+            suffix = "_faculty-" + component(session["faculty_code"], "unknown")
+        prefix = student_folder.casefold() + "/"
+        occupied = {
+            Path(row[0]).name.casefold().split("_faculty-", 1)[0]
+            for row in store.connection.execute("SELECT photo_directory FROM sessions WHERE photo_directory IS NOT NULL")
+            if row[0].casefold().startswith(prefix)
+        }
+        folder = safe_path(self.root, student_folder)
+        if folder.is_dir():
+            occupied.update(path.name.casefold().split("_faculty-", 1)[0] for path in folder.iterdir())
         visit = 1
-        while True:
-            relative = f"originals/{student_folder}/{day}_session-{visit:02d}"
-            if relative.casefold() not in occupied and not safe_path(self.root, relative).exists():
-                break
+        while f"{day}_session-{visit:02d}" in occupied:
             visit += 1
+        relative = f"{student_folder}/{day}_session-{visit:02d}{suffix}"
         store.connection.execute("UPDATE sessions SET photo_directory=? WHERE session_key=?", (relative, session["session_key"]))
         return relative
 

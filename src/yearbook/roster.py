@@ -237,3 +237,8 @@ def _select_sheet(names: list[str], requested: str | None) -> str:
 
 def student_dict(student: Student) -> dict:
     return asdict(student)
+
+
+def faculty_codes(person: dict) -> tuple[str, ...]:
+    codes = {enrollment.get("faculty", "").strip().upper() for enrollment in person["enrollments"]}
+    return tuple(sorted(codes - {""}))

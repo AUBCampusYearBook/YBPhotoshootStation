@@ -18,8 +18,8 @@ watcher. RAW import and other camera brands are later work.
 
 ## Install and launch
 
-1. Open [GitHub Releases](https://github.com/Jiany-S/aub-yearbook-station/releases).
-2. Download **AUBYearbookStation-0.9.2-Windows-x64-Setup.exe**.
+1. Open the [organization's GitHub Releases](https://github.com/AUBCampusYearBook/YBPhotoshootStation/releases).
+2. Download **AUBYearbookStation-0.10.0-Windows-x64-Setup.exe**.
 3. Run the setup and launch **AUB Yearbook Station** from the Start menu.
 
 Python and Microsoft Excel are not required. Installation is per Windows user
@@ -152,10 +152,27 @@ picture numbers, and photo bytes stay the same. Existing identity corrections
 retain the folder's captured identity, as they do the filename. Keep using the
 app to manage photos so its stored links remain valid.
 
+For students whose degree rows list more than one faculty, confirm their
+identity and answer **Which faculty are you photographing for?** before
+starting. Finish that visit before choosing the next faculty for the same
+student. The visit folder gets a suffix such as
+`2026-11-26_session-02_faculty-FAS`. The student folder, JPEG filenames, and
+machine-wide picture numbering follow the usual format. Students with one
+faculty use the usual visit folder, including students with multiple degrees
+in that faculty.
+
 Use **Manage → Backups and event → Save backup** after finishing the active session. A backup
 contains the database, original photo files, checksums, JSON manifest, and CSV
 summary. Save a copy to a separate drive. Backups contain student information and
 belong in the team's private storage, outside this public repository.
+
+The version 1 JSON manifest links a ready asset to its session by
+`session_key`. Use the session's `student_key` for the assigned student and
+`faculty_code` for its captured faculty. A complete single-faculty session
+records its roster code automatically. Earlier sessions or sessions with an
+unknown faculty can have a missing or null code. A student correction preserves
+the captured faculty and file location. If the faculty does not fit the
+corrected student's degree rows, review that assignment before publishing.
 
 Under **More backup options**, **Restore backup to a new folder** creates a new
 workspace and never replaces an existing one.

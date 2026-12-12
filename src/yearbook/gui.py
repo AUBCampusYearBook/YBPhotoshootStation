@@ -15,11 +15,11 @@ import tempfile
 import traceback
 from zoneinfo import ZoneInfo
 
-from PySide6.QtCore import QLockFile, QObject, QRunnable, QSettings, QSize, Qt, QThread, QThreadPool, QTimer, Signal
+from PySide6.QtCore import QLockFile, QObject, QRunnable, QSettings, QSignalBlocker, QSize, Qt, QThread, QThreadPool, QTimer, Signal
 from PySide6.QtGui import QDesktopServices, QIcon, QImageReader, QPixmap
 from PySide6.QtCore import QUrl
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QDialog, QDialogButtonBox,
+    QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
     QFileDialog, QFormLayout, QFrame, QGroupBox, QHBoxLayout,
     QInputDialog, QLabel, QLineEdit, QListView, QListWidget, QListWidgetItem, QProgressBar,
     QLayout, QMainWindow, QMessageBox, QPushButton, QScrollArea, QStackedWidget, QTabWidget,
@@ -30,7 +30,7 @@ from . import __version__
 from .camera import CaptureEnvelope
 from .camera_inbox import CameraInbox
 from .camera_worker import CameraWorker
-from .roster import load_roster
+from .roster import faculty_codes, load_roster
 from .service import StationError, StationService, safe_path
 from .help_content import HOW_TO_HTML
 from .ui_theme import STYLE, apply_theme
@@ -451,7 +451,7 @@ class MainWindow(QMainWindow):
         review_actions.addWidget(self.transfer_handled_button)
         review_actions.addStretch()
         layout.addLayout(review_actions)
-        layout.addWidget(label("To recover a JPEG, disconnect the camera, start the correct student, then use Add photos to select the file from this folder. For other files, copy them to private storage and record how you handled them. Unassigned transfers block event backups.", "muted"))
+        layout.addWidget(label("To recover a JPEG, disconnect the camera, start a session for the correct student and faculty, then use Add photos to select the file from this folder. For other files, copy them to private storage and record how you handled them. Unassigned transfers block event backups.", "muted"))
         return self._scroll_page(page)
 
 
@@ -597,11 +597,16 @@ class MainWindow(QMainWindow):
             if self._config.get("is_camera_demo"):
                 self.student_card.setText("<h3>Sample test student</h3><p>Click Start test student above. Sample details fill in automatically; no real student ID is needed.</p>")
                 return
-            self.student_card.setText("<h3>No student selected</h3><p>Find a student by AUB ID or email username.</p>")
+            self.student_card.setText("<h3>No student selected</h3><p>Find a student by AUB ID, username, or full name.</p>")
             return
         programs = "<br>".join(html.escape(" · ".join(e.get(k, "") for k in ("program", "faculty", "level") if e.get(k))) for e in person["enrollments"])
         arabic = " ".join(person.get(k, "") for k in ("arabic_first_name", "arabic_middle_name", "arabic_last_name") if person.get(k))
         status = "Photographing now" if self.active else "Temporary record — check later" if person["is_provisional"] else "Current student list" if person.get("eligible", True) else "Not on the current list"
+        session = self.active
+        if self.pending_resume and self.resume_candidate and self.resume_candidate["session_key"] == self.pending_resume:
+            session = self.resume_candidate
+        if session and session["faculty_code"]:
+            status += " · Faculty " + html.escape(session["faculty_code"])
         arabic_line = f"<p>{html.escape(arabic)}</p>" if arabic else ""
         self.student_card.setText(f"<p style='font-size:18px; font-weight:600'>{html.escape(full_name(person))}</p>{arabic_line}<p><b>AUB ID</b> &nbsp; {html.escape(person['student_id'] or 'Unknown')}<br><b>Username</b> &nbsp; {html.escape(person['username'] or 'Unknown')}</p><p>{programs}</p><p style='color:#650d1b'>{status}</p>")
 
@@ -620,7 +625,20 @@ class MainWindow(QMainWindow):
         self.finish_button.setVisible(not idle)
         self.confirm.setVisible(idle and bool(self.found))
         self.provisional_button.setVisible(idle)
-        self.start_button.setEnabled(ready and idle and operational and eligible and self.confirm.isChecked())
+        confirmed = self.confirm.isChecked()
+        codes = faculty_codes(self.found) if idle and eligible and not self.pending_resume else ()
+        show_faculty = confirmed and len(codes) > 1 and not config.get("is_camera_demo")
+        self.faculty_label.setVisible(show_faculty)
+        self.faculty_choice.setVisible(show_faculty)
+        self.faculty_choice.setEnabled(ready and show_faculty)
+        options = (None, *codes) if show_faculty else ()
+        with QSignalBlocker(self.faculty_choice):
+            if options != tuple(self.faculty_choice.itemData(i) for i in range(self.faculty_choice.count())):
+                self.faculty_choice.clear()
+                for code in options:
+                    self.faculty_choice.addItem(code or "Choose a faculty…", code)
+        needs_faculty = show_faculty and self.faculty_choice.currentData() is None
+        self.start_button.setEnabled(ready and idle and operational and eligible and confirmed and not needs_faculty)
         self.confirm.setEnabled(ready and idle and eligible)
         self.search_button.setEnabled(ready and idle and operational)
         self.search.setEnabled(ready and idle and operational)
@@ -710,11 +728,13 @@ class MainWindow(QMainWindow):
                     if camera_paused else "Take JPEG photos with the camera. Check the saved count, then finish before the next student."
                     if self.camera_connected else "Add this student's photos, then finish before moving to the next student.")
         elif not self.found:
-            hint = "Enter an AUB ID or username and click Find."
+            hint = "Enter an AUB ID, username, or full name and click Find."
         elif not eligible:
             hint = "This student is not on the current list. Check the imported list before continuing."
         elif not self.confirm.isChecked():
             hint = "Check the details with the student, then tick the confirmation above."
+        elif needs_faculty:
+            hint = "Choose the faculty for this photo set."
         else:
             hint = "Identity checked. You can start the session."
         if in_camera_demo and not self.active:
@@ -806,11 +826,20 @@ class MainWindow(QMainWindow):
             self.found = self.service.lookup(query, current_only=True) if query else None
             self.confirm.setChecked(False)
             if not query:
-                self.search_feedback.setText("Enter an ID or username first.")
-            elif not self.found:
-                self.search_feedback.setText("No match on the current list. Check the ID or username.")
+                self.search_feedback.setText("Enter an AUB ID, username, or full name.")
+            elif self.found:
+                self.search_feedback.clear()
             else:
-                self.search_feedback.setText("")
+                name = " ".join(query.casefold().split())
+                matches = [person for person in self._students
+                           if person["eligible"] and " ".join(full_name(person).casefold().split()) == name]
+                if len(matches) == 1:
+                    self.found = matches[0]
+                    self.search_feedback.clear()
+                elif matches:
+                    self.search_feedback.setText("More than one student has this name. Find them by AUB ID or username.")
+                else:
+                    self.search_feedback.setText("No match on the current list. Check the name, AUB ID, or username.")
             self._found_card()
             self._buttons()
         self.guarded(operation)
@@ -819,14 +848,20 @@ class MainWindow(QMainWindow):
     def start(self):
         if not self.found:
             return
+        faculty = self.faculty_choice.currentData()
         if self.camera_connected:
-            self.camera_action("resume" if self.pending_resume else "start", {"student_key": self.found["student_key"], "session_key": self.pending_resume, "confirmed": self.confirm.isChecked()})
+            self.camera_action("resume" if self.pending_resume else "start", {
+                "student_key": self.found["student_key"], "session_key": self.pending_resume,
+                "confirmed": self.confirm.isChecked(), "faculty_code": faculty,
+            })
             return
         def operation():
             if self.pending_resume:
                 self.service.resume_session(self.pending_resume, identity_confirmed=self.confirm.isChecked())
             else:
-                self.service.start_session(self.found["student_key"], identity_confirmed=self.confirm.isChecked())
+                self.service.start_session(
+                    self.found["student_key"], identity_confirmed=self.confirm.isChecked(), faculty_code=faculty,
+                )
             self.pending_resume = None
             self.refresh()
         self.guarded(operation)
@@ -929,6 +964,7 @@ class MainWindow(QMainWindow):
             if answer == QMessageBox.StandardButton.Yes:
                 def imported(_):
                     self.found = None
+                    self.pending_resume = None
                     self.confirm.setChecked(False)
                     self.refresh()
                     self.tabs.setCurrentIndex(0)
@@ -941,6 +977,7 @@ class MainWindow(QMainWindow):
         if dialog.exec() == QDialog.DialogCode.Accepted:
             def operation():
                 self.found = self.service.create_provisional(dialog.name.text(), dialog.student_id.text(), dialog.username.text(), dialog.notes.text())
+                self.pending_resume = None
                 self.confirm.setChecked(False)
                 self.refresh()
                 self.tabs.setCurrentIndex(0)
@@ -952,6 +989,7 @@ class MainWindow(QMainWindow):
         person = self.selected(self.student_table)
         if person and person["eligible"]:
             self.found = person
+            self.pending_resume = None
             self.search.setText(person["username"] or person["student_id"])
             self.confirm.setChecked(False)
             self.search_feedback.setText("")
@@ -988,7 +1026,8 @@ class MainWindow(QMainWindow):
                 number = f"Picture #{asset['picture_number']:06d}" if asset.get("picture_number") is not None else f"Photo {asset['sequence']}"
                 status = {"ready": "Saved", "pending": "Saving", "staged": "Saving", "failed": "Needs review"}[asset["status"]]
                 lines.append(f"{number} · {status} · {Path(asset['relative_path']).name}")
-            self.history_details.setPlainText(f"{full_name(session['person'])}\nNotes: {session['notes'] or 'None'}\n\n" + "\n".join(lines))
+            faculty = f"\nFaculty: {session['faculty_code']}" if session["faculty_code"] else ""
+            self.history_details.setPlainText(f"{full_name(session['person'])}{faculty}\nNotes: {session['notes'] or 'None'}\n\n" + "\n".join(lines))
         else:
             self.history_details.clear()
 
@@ -1299,8 +1338,8 @@ class MainWindow(QMainWindow):
         left.addWidget(self.capture_heading)
         self.search = QLineEdit()
         self.search.setObjectName("studentSearch")
-        self.search.setAccessibleName("AUB ID or username")
-        self.search.setPlaceholderText("AUB ID or username")
+        self.search.setAccessibleName("AUB ID, username, or full name")
+        self.search.setPlaceholderText("AUB ID, username, or full name")
         self.search.returnPressed.connect(self.lookup)
         self.search.textEdited.connect(self.search_edited)
         search_row = QHBoxLayout()
@@ -1322,6 +1361,14 @@ class MainWindow(QMainWindow):
         self.confirm.setObjectName("identityConfirmed")
         self.confirm.toggled.connect(self._buttons)
         left.addWidget(self.confirm)
+        self.faculty_label = label("Which faculty are you photographing for?")
+        self.faculty_choice = QComboBox()
+        self.faculty_choice.setObjectName("sessionFaculty")
+        self.faculty_choice.setAccessibleName(self.faculty_label.text())
+        self.faculty_label.setBuddy(self.faculty_choice)
+        self.faculty_choice.currentIndexChanged.connect(self._buttons)
+        left.addWidget(self.faculty_label)
+        left.addWidget(self.faculty_choice)
         self.start_button = button("Start session", self.start, "startSession", True)
         self.finish_button = button("Finish and next student", self.finish, "finishSession", True)
         left.addWidget(self.start_button)

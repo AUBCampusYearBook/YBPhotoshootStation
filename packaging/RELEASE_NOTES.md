@@ -1,5 +1,20 @@
 Windows preview of AUB Yearbook Station with an experimental Canon USB connector.
 
+## New in 0.10.0
+
+- Find current students by AUB ID, username, or full name. If multiple students
+  share a name, use their AUB ID or username.
+- Students with degrees in more than one faculty choose a faculty after
+  identity confirmation. Finish the first visit before starting another faculty's
+  photo set. Students with one faculty follow the usual check-in.
+- A cross-faculty visit uses a folder such as
+  `2027-03-15_session-02_faculty-FAS`. JPEG filenames and machine-wide picture
+  numbering use the existing format. The backup manifest records each visit's
+  faculty when known.
+- Take a verified backup before updating. Opening an existing workspace upgrades
+  its database while preserving the photo paths and visit history. Earlier
+  versions need a pre-update backup to reopen that workspace.
+
 New in 0.9.2:
 
 - Fixes valid Canon R3 JPGs going to transfer review with a misleading missing

@@ -77,8 +77,13 @@ class CameraWorker(QObject):
             elif command in ("start", "resume"):
                 if not self.connector or not self.connector.connected:
                     raise CameraError("Reconnect the Canon camera before starting.")
-                key = (self.service.resume_session(payload["session_key"], identity_confirmed=payload["confirmed"])
-                       if command == "resume" else self.service.start_session(payload["student_key"], identity_confirmed=payload["confirmed"], capture_mode="canon"))
+                if command == "resume":
+                    key = self.service.resume_session(payload["session_key"], identity_confirmed=payload["confirmed"])
+                else:
+                    key = self.service.start_session(
+                        payload["student_key"], identity_confirmed=payload["confirmed"], capture_mode="canon",
+                        faculty_code=payload.get("faculty_code"),
+                    )
                 try:
                     self.connector.start_session(key)
                 except BaseException:
